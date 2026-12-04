@@ -1,6 +1,8 @@
 package pszerszenowicz.gnssmonitor.ublox;
 
 import com.fazecast.jSerialComm.SerialPort;
+import com.fazecast.jSerialComm.SerialPortDataListener;
+import com.fazecast.jSerialComm.SerialPortEvent;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,8 +30,26 @@ public final class UbloxConnection implements AutoCloseable {
         return port.getInputStream();
     }
 
+    public void onDisconnect(Runnable action) throws IOException {
+        boolean registered = port.addDataListener(new SerialPortDataListener() {
+            @Override
+            public int getListeningEvents() {
+                return SerialPort.LISTENING_EVENT_PORT_DISCONNECTED;
+            }
+
+            @Override
+            public void serialEvent(SerialPortEvent event) {
+                action.run();
+            }
+        });
+
+        if (!registered) {
+            throw new IOException("Nie udało się włączyć wykrywania odłączenia USB.");
+        }
+    }
+
     @Override
-    public void close() throws IOException {
+    public synchronized void close() throws IOException {
         if (port.isOpen() && !port.closePort()) {
             throw new IOException(
                     "Nie udało się zamknąć portu " + port.getSystemPortName()
