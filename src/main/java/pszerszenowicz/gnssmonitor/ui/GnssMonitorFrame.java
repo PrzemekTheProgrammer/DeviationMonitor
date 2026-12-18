@@ -265,6 +265,8 @@ public class GnssMonitorFrame extends JFrame {
                     }
                 }));
 
+                connection.enableMeasurementMessages();
+
                 SwingUtilities.invokeLater(() -> {
                     if (receiver == this && !stopping && history.isEmpty()) {
                         statusLabel.setText(

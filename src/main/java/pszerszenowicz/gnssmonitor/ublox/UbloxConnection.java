@@ -6,8 +6,17 @@ import com.fazecast.jSerialComm.SerialPortEvent;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.HexFormat;
 
 public final class UbloxConnection implements AutoCloseable {
+
+    private static final byte[] ENABLE_NAV_PVT =
+            HexFormat.of().parseHex("B562060103000107011351");
+
+    // UBX-CFG-MSG: włącz MON-HW na aktualnym porcie, rate = 1.
+    private static final byte[] ENABLE_MON_HW =
+            HexFormat.of().parseHex("B562060103000A09011E70");
 
     private final SerialPort port;
 
@@ -55,5 +64,11 @@ public final class UbloxConnection implements AutoCloseable {
                     "Nie udało się zamknąć portu " + port.getSystemPortName()
             );
         }
+    }
+
+    public void enableMeasurementMessages() throws IOException {
+        OutputStream output = port.getOutputStream();
+        output.write(ENABLE_NAV_PVT);
+        output.write(ENABLE_MON_HW);
     }
 }

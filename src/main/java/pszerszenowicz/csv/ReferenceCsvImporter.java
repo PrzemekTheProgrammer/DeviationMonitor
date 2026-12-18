@@ -47,10 +47,16 @@ public class ReferenceCsvImporter {
                                     + ". Odczytane kolumny: " + parser.getHeaderNames()
                     );
                 }
-
                 for (CSVRecord record : parser) {
-                    double latitude = parseCoordinate(record.get(LATITUDE_COLUMN));
-                    double longitude = parseCoordinate(record.get(LONGITUDE_COLUMN));
+                    String latitudeText = record.get(LATITUDE_COLUMN);
+                    String longitudeText = record.get(LONGITUDE_COLUMN);
+
+                    if (latitudeText.isBlank() && longitudeText.isBlank()) {
+                        continue; // Brak pozycji, więc nie da się obliczyć odległości.
+                    }
+
+                    double latitude = parseCoordinate(record, LATITUDE_COLUMN);
+                    double longitude = parseCoordinate(record, LONGITUDE_COLUMN);
                     Integer jamInd = parseJamInd(record);
 
                     samples.add(new ReferenceSample(
@@ -67,25 +73,50 @@ public class ReferenceCsvImporter {
         return Double.parseDouble(value.replace(',', '.'));
     }
 
-    private static Integer parseJamInd(CSVRecord record) throws IOException {
-        String value = record.get(JAM_IND_COLUMN);
+    private static double parseCoordinate(CSVRecord record, String column)
+            throws IOException {
+        String value = record.get(column);
 
-        if (value.isBlank()) {
+        try {
+            return parseCoordinate(value);
+        } catch (NumberFormatException ex) {
+            throw new IOException(
+                    "Rekord " + record.getRecordNumber()
+                            + ", kolumna " + column
+                            + ": oczekiwano współrzędnej, odczytano '" + value + "'",
+                    ex
+            );
+        }
+    }
+
+    private static Integer parseJamInd(CSVRecord record) throws IOException {
+        String value = record.get(JAM_IND_COLUMN).strip();
+
+        if (value.isEmpty()) {
             return null;
         }
 
+        String number = value.endsWith("%")
+                ? value.substring(0, value.length() - 1).strip()
+                : value;
+
+        double percent;
         try {
-            int jamInd = Integer.parseInt(value);
-            if (jamInd >= 0 && jamInd <= 255) {
-                return jamInd;
-            }
-        } catch (NumberFormatException ignored) {
-            // Poniższy komunikat zawiera wartość i numer rekordu.
+            percent = Double.parseDouble(number.replace(',', '.'));
+        } catch (NumberFormatException ex) {
+            throw new IOException(
+                    "Rekord " + record.getRecordNumber()
+                            + ": niepoprawny procent jamInd: '" + value + "'", ex
+            );
         }
 
-        throw new IOException(
-                "Rekord " + record.getRecordNumber()
-                        + ": oczekiwano jamInd od 0 do 255, odczytano: " + value
-        );
+        if (!Double.isFinite(percent) || percent < 0 || percent > 100) {
+            throw new IOException(
+                    "Rekord " + record.getRecordNumber()
+                            + ": jamInd poza zakresem 0–100%: '" + value + "'"
+            );
+        }
+
+        return (int) Math.round(percent * 255.0 / 100.0);
     }
 }
