@@ -5,6 +5,7 @@ import pszerszenowicz.position.GeoPosition;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -21,7 +22,9 @@ class PositionCalibratorTest {
                 new GeoPosition(52.0005, 19.0010)
         );
 
-        CalibrationResult result = calibrator.calibrate(positions);
+        CalibrationResult result = calibrator.calibrate(positions.stream().map((gp) ->{
+            return new ReferenceSample(gp,0);
+        }).toList());
 
         assertEquals(52.0002, result.referencePoint().latitude(), 1e-10);
         assertEquals(19.0004, result.referencePoint().longitude(), 1e-10);
@@ -31,7 +34,9 @@ class PositionCalibratorTest {
     void shouldReturnZeroThresholdForOneSample() {
         GeoPosition position = new GeoPosition(52.0, 19.0);
 
-        CalibrationResult result = calibrator.calibrate(List.of(position));
+        CalibrationResult result = calibrator.calibrate(Stream.of(position).map((gp) ->{
+            return new ReferenceSample(gp,0);
+        }).toList());
 
         assertEquals(position, result.referencePoint());
         assertEquals(0.0, result.thresholdMeters(), 0.000001);
@@ -47,10 +52,12 @@ class PositionCalibratorTest {
             positions.add(new GeoPosition(0.0, 19.0));
         }
 
-        CalibrationResult result = calibrator.calibrate(positions);
+        CalibrationResult result = calibrator.calibrate(positions.stream().map((gp) ->{
+            return new ReferenceSample(gp,0);
+        }).toList());
 
         assertEquals(0.00004, result.referencePoint().latitude(), 1e-10);
-        assertEquals(106.7471, result.thresholdMeters(), 0.001);
+        assertEquals(329.1369, result.thresholdMeters(), 0.001);
     }
 
     @Test
@@ -59,5 +66,44 @@ class PositionCalibratorTest {
                 IllegalArgumentException.class,
                 () -> calibrator.calibrate(List.of())
         );
+    }
+
+    @Test
+    void shouldMatchSumOfJamIndForThreeSamples() {
+        double[] distances = {2.4, 4.8, 3.1};
+        long targetSum = 1 + 2 + 1;
+
+        double threshold = PositionCalibrator.thresholdForDistances(distances, targetSum);
+
+        assertEquals(1.6, threshold, 1e-10);
+    }
+
+    @Test
+    void shouldUseZeroThresholdWhenTargetIsTooHigh() {
+        double[] distances = {1.2, 2.2, 3.2};
+
+        double threshold = PositionCalibrator.thresholdForDistances(distances, 24);
+
+        assertEquals(0.0, threshold);
+    }
+
+    @Test
+    void shouldChooseClosestAchievableSumWhenBoundariesAreEqual() {
+        // Trzy identyczne odległości dają łączną sumę 0, 3, 6 itd.
+        // Dla celu 2 najbliższa osiągalna suma wynosi 3.
+        double[] distances = {2.5, 2.5, 2.5};
+
+        double threshold = PositionCalibrator.thresholdForDistances(distances, 2);
+
+        assertEquals(1.0, threshold, 1e-10);
+    }
+
+    @Test
+    void shouldProduceZeroIndicatorsWhenAllJamIndValuesAreZero() {
+        double[] distances = {2.4, 4.8, 3.1};
+
+        double threshold = PositionCalibrator.thresholdForDistances(distances, 0);
+
+        assertEquals(4.8, threshold, 1e-10);
     }
 }

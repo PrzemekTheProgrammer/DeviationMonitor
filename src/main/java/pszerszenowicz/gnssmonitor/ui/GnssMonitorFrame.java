@@ -3,12 +3,14 @@ package pszerszenowicz.gnssmonitor.ui;
 import com.fazecast.jSerialComm.SerialPort;
 import pszerszenowicz.calibration.CalibrationResult;
 import pszerszenowicz.calibration.PositionCalibrator;
+import pszerszenowicz.calibration.ReferenceSample;
 import pszerszenowicz.csv.ReferenceCsvImporter;
 import pszerszenowicz.gnssmonitor.monitoring.MeasurementProcessor;
 import pszerszenowicz.gnssmonitor.monitoring.MeasurementSample;
 import pszerszenowicz.gnssmonitor.ublox.UbloxConnection;
 import pszerszenowicz.gnssmonitor.ublox.UbxFrame;
 import pszerszenowicz.gnssmonitor.ublox.UbxFrameReader;
+import pszerszenowicz.position.GeoPosition;
 
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -131,7 +133,6 @@ public class GnssMonitorFrame extends JFrame {
             protected CalibrationResult doInBackground() throws Exception {
                 return calibrator.calibrate(importer.read(path));
             }
-
             @Override
             protected void done() {
                 try {
